@@ -1,0 +1,38 @@
+# Builds the zip on GitHub's machine, started by hand only. Releases take the zip built locally with ./build.sh; another
+# compiler gives another zip. Its SHA-256 is noted on the run.
+name: Build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          repository: KhronosGroup/Vulkan-Headers
+          ref: 71de628a76db58ad442cd79bfb556d3702e33ba5 # v1.4.346
+          path: build-vulkan
+      - name: Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends g++-13 cmake ninja-build zip
+      - name: Build
+        env:
+          CC: gcc-13
+          CXX: g++-13
+          VULKAN_SDK: ${{ github.workspace }}/build-vulkan
+        run: |
+          ./build.sh
+          zip=$(sha256sum build/Skyline-PengVIn.zip | cut -d' ' -f1) so=$(sha256sum build/out/skyline.so | cut -d' ' -f1)
+          echo "::notice title=Skyline-PengVIn.zip::SHA-256 $zip, $(stat -c %s build/Skyline-PengVIn.zip) bytes; skyline.so SHA-256 $so; $(g++-13 --version | head -1)"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: Skyline-PengVIn
+          path: build/Skyline-PengVIn.zip
+          if-no-files-found: error
